@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Damas Gamer Online</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0f1923;
+            --secondary: #1a242d;
+            --accent: #ff4655;
+            --light: #ece8e1;
+            --dark: #0f1923;
+            --board-dark: #8B4513;
+            --board-light: #DEB887;
+            --white-piece: #f0f0f0;
+            --black-piece: #2c3e50;
+            --gold: #ffd700;
+            --green: #2ecc71;
+            --red: #e74c3c;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Rajdhani', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            color: var(--light);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+            font-weight: 600;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            width: 100%;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px var(--accent);
+            background: linear-gradient(to right, var(--accent), var(--gold));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 2px;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            color: var(--light);
+        }
+        
+        .main-content {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 30px;
+            width: 100%;
+        }
+        
+        /* Tablero de madera */
+        .game-board {
+            width: 500px;
+            height: 500px;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            border: 10px solid #5d4037;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            background: var(--board-dark);
+            border-radius: 5px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .game-board::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="none" stroke="%23000" stroke-opacity="0.1" stroke-width="2"/></svg>');
+            pointer-events: none;
+        }
+        
+        .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .cell.dark {
+            background-color: var(--board-dark);
+        }
+        
+        .cell.light {
+            background-color: var(--board-light);
+        }
+        
+        .cell:hover {
+            filter: brightness(1.1);
+        }
+        
+        .piece {
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            position: relative;
+            transition: all 0.3s ease;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+            z-index: 2;
+        }
+        
+        .piece.white {
+            background: radial-gradient(circle at 30% 30%, var(--white-piece), #b0b0b0);
+            border: 2px solid #e0e0e0;
+        }
+        
+        .piece.black {
+            background: radial-gradient(circle at 30% 30%, var(--black-piece), #1c2833);
+            border: 2px solid #2c3e50;
+        }
+        
+        .piece.king::after {
+            content: "♔";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: var(--gold);
+            text-shadow: 0 0 3px black;
+        }
+        
+        .piece.selected {
+            box-shadow: 0 0 15px var(--gold);
+            transform: scale(1.1);
+        }
+        
+        .possible-move {
+            position: relative;
+        }
+        
+        .possible-move::before {
+            content: "";
+            position: absolute;
+            width: 30%;
+            height: 30%;
+            background-color: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            z-index: 1;
+        }
+        
+        .capture-move::before {
+            content: "";
+            position: absolute;
+            width: 40%;
+            height: 40%;
+            background-color: rgba(255, 0, 0, 0.5);
+            border-radius: 50%;
+            z-index: 1;
+        }
+        
+        /* Panel de información */
+        .game-info {
+            flex: 1;
+            min-width: 300px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .user-panel {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, var(--accent), var(--primary));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            border: 2px solid var(--accent);
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .avatar img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .avatar i {
+            font-size: 24px;
+            color: var(--light);
+        }
+        
+        .user-details {
+            flex: 1;
+        }
+        
+        .username {
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--light);
+        }
+        
+        .coins {
+            display: flex;
+            align-items: center;
+            margin-top: 5px;
+            color: var(--gold);
+            font-weight: bold;
+        }
+        
+        .player-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .player {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .player-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+        }
+        
+        .player-white .player-color {
+            background: var(--white-piece);
+            box-shadow: 0 0 10px var(--white-piece);
+        }
+        
+        .player-black .player-color {
+            background: var(--black-piece);
+            box-shadow: 0 0 10px var(--black-piece);
+        }
+        
+        .status {
+            font-size: 1.2rem;
+            text-align: center;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--light);
+        }
+        
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 14px 20px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(to right, var(--accent), #ff4655);
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+            background: linear-gradient(to right, #ff4655, var(--accent));
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .game-list {
+            margin-top: 25px;
+        }
+        
+        .game-list h3 {
+            margin-bottom: 15px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+            color: var(--light);
+        }
+        
+        .game-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .game-item:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateX(5px);
+        }
+        
+        /* Pantalla de carga */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--primary);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease;
+        }
+        
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--accent);
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+        
+        .loading-text {
+            font-size: 1.5rem;
+            color: var(--light);
+        }
+        
+        .online-users-list {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            width: 80%;
+            max-width: 400px;
+        }
+        
+        .online-user {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        .online-user:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateX(5px);
+        }
+        
+        .user-flag {
+            font-size: 1.5rem;
+            margin-right: 10px;
+        }
+        
+        .user-bet {
+            color: var(--gold);
+            font-weight: bold;
+        }
+        
+        /* Modales */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-content {
+            background: linear-gradient(to bottom right, var(--primary), var(--secondary));
+            padding: 30px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.5);
+            position: relative;
+            border: 1px solid var(--accent);
+        }
+        
+        .close-modal {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--light);
+        }
+        
+        .modal-title {
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.8rem;
+            color: var(--light);
+            text-shadow: 0 0 5px var(--accent);
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            font-size: 1rem;
+            margin-top: 5px;
+            border: 1px solid rgba(0, 0, 0, 0.2);
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: var(--light);
+        }
+        
+        .avatar-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .avatar-option {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.3s ease;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--secondary);
+        }
+        
+        .avatar-option.selected {
+            border-color: var(--accent);
+            transform: scale(1.1);
+        }
+        
+        .avatar-option i {
+            font-size: 20px;
+            color: var(--light);
+        }
+        
+        .avatar-option img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .bet-amount {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .bet-amount input {
+            flex: 1;
+        }
+        
+        .coins-package {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .coin-option {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid transparent;
+        }
+        
+        .coin-option:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: var(--accent);
+        }
+        
+        .coin-option.selected {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: var(--accent);
+            transform: scale(1.02);
+        }
+        
+        .coin-details {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .coin-amount {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--gold);
+        }
+        
+        .coin-price {
+            font-size: 1rem;
+            color: var(--light);
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .game-board {
+                width: 90vw;
+                height: 90vw;
+            }
+            
+            .game-info {
+                width: 100%;
+            }
+            
+            h1 {
+                font-size: 2.2rem;
+            }
+        }
+        
+        /* Animaciones */
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .pulse {
+            animation: pulse 1.5s infinite;
+        }
+        
+        .flag {
+            font-size: 1.5rem;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+        
+        .dialog-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(to right, var(--green), #27ae60);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(to right, #95a5a6, #7f8c8d);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(to right, var(--red), #c0392b);
+        }
+        
+        .btn-gold {
+            background: linear-gradient(to right, var(--gold), #daa520);
+        }
+        
+        .gamer-badge {
+            background: linear-gradient(45deg, var(--accent), #ff4655);
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        
+        .leave-game-btn {
+            background: linear-gradient(to right, var(--red), #c0392b);
+            margin-top: 10px;
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Pantalla de carga inicial -->
+    <div class="loading-screen" id="loading-screen">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Cargando jugadores en línea...</div>
+        <div class="online-users-list" id="online-users-list">
+            <!-- Los usuarios en línea se cargarán aquí -->
+        </div>
+    </div>
+    
+    <div class="container">
+        <header>
+            <h1>DAMAS GAMER ONLINE</h1>
+            <p class="subtitle">Domina el tablero y conquista a tus oponentes</p>
+        </header>
+        
+        <div class="main-content">
+            <div class="game-board" id="board"></div>
+            
+            <div class="game-info">
+                <div class="user-panel">
+                    <div class="avatar" id="user-avatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="user-details">
+                        <div class="username">
+                            <span id="username">Invitado</span>
+                            <span class="gamer-badge">NOVATO</span>
+                        </div>
+                        <div class="coins">
+                            <span>DMCT</span>
+                            <span id="user-coins">100 DMCT</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="player-info">
+                    <div class="player player-white">
+                        <div class="player-color"></div>
+                        <span>Blancas: <span id="white-player">Esperando...</span></span>
+                    </div>
+                    <div class="player player-black">
+                        <div class="player-color"></div>
+                        <span>Negras: <span id="black-player">Esperando...</span></span>
+                    </div>
+                </div>
+                
+                <div class="status" id="status">Conectando a Firebase...</div>
+                
+                <div class="controls">
+                    <button id="profile-btn"><i class="fas fa-user"></i> Mi Perfil</button>
+                    <button id="new-game-btn"><i class="fas fa-plus"></i> Nueva Partida</button>
+                    <button id="join-game-btn"><i class="fas fa-users"></i> Unirse a Partida</button>
+                    <button id="buy-coins-btn"><i class="fas fa-shopping-cart"></i> Comprar DMCT</button>
+                    <button id="how-to-play-btn"><i class="fas fa-question-circle"></i> Cómo Jugar</button>
+                    <button id="leave-game-btn" class="leave-game-btn" style="display: none;"><i class="fas fa-door-open"></i> Abandonar Partida</button>
+                </div>
+                
+                <div class="game-list">
+                    <h3>PARTIDAS DISPONIBLES</h3>
+                    <div id="available-games"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Perfil -->
+    <div class="modal" id="profile-modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 class="modal-title">MI PERFIL</h2>
+            <div class="form-group">
+                <label for="profile-username">Nombre de Usuario</label>
+                <input type="text" id="profile-username" placeholder="Tu nombre de usuario">
+            </div>
+            <div class="form-group">
+                <label>País (detectado automáticamente)</label>
+                <div id="profile-country-display" style="padding: 14px; background: rgba(255, 255, 255, 0.9); border-radius: 8px; margin-top: 5px;">
+                    <span id="country-flag">🇺🇳</span>
+                    <span id="country-name">Detectando...</span>
+                </div>
+            </div>
+            <div class="dialog-buttons">
+                <button class="btn-secondary" id="cancel-profile-btn">Cancelar</button>
+                <button class="btn-primary" id="save-profile-btn">Guardar Perfil</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Cómo Jugar -->
+    <div class="modal" id="how-to-play-modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 class="modal-title">CÓMO JUGAR</h2>
+            <div style="margin-bottom: 20px;">
+                <h3>Reglas de las Damas</h3>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Las fichas se mueven en diagonal hacia adelante</li>
+                    <li>Debes capturar fichas del oponente cuando sea posible</li>
+                    <li>Si llegas al otro extremo del tablero, tu ficha se convierte en reina</li>
+                    <li>Las reinas pueden moverse en cualquier dirección diagonal</li>
+                    <li>Ganas capturando todas las fichas del oponente o bloqueándolo</li>
+                </ul>
+            </div>
+            <div>
+                <h3>Sistema de Apuestas</h3>
+                <ul style="margin-left: 20px; margin-top: 10px;">
+                    <li>Cada usuario recibe 100 DMCT al registrarse</li>
+                    <li>Puedes apostar entre 5 y 50 DMCT por partida</li>
+                    <li>Ganar una partida te da el doble de lo apostado</li>
+                    <li>Abandonar una partida hace que pierdas tu apuesta</li>
+                </ul>
+            </div>
+            <div class="dialog-buttons">
+                <button class="btn-primary" id="close-how-to-play-btn">Entendido</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Nueva Partida -->
+    <div class="modal" id="new-game-modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 class="modal-title">NUEVA PARTIDA</h2>
+            <div class="form-group">
+                <label for="bet-amount">Cantidad a Apostar (5-50 DMCT)</label>
+                <div class="bet-amount">
+                    <input type="range" id="bet-amount" min="5" max="50" value="10" step="5">
+                    <span id="bet-display">10</span> DMCT
+                </div>
+            </div>
+            <div class="dialog-buttons">
+                <button class="btn-secondary" id="cancel-new-game-btn">Cancelar</button>
+                <button class="btn-primary" id="confirm-new-game-btn">Crear Partida</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Unirse a Partida -->
+    <div class="modal" id="join-game-modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 class="modal-title">UNIRSE A PARTIDA</h2>
+            <div class="form-group">
+                <label for="filter-bet">Filtrar por apuesta mínima</label>
+                <input type="number" id="filter-bet" min="5" max="50" placeholder="Monto mínimo (5-50)">
+            </div>
+            <div id="games-list-container">
+                <p>Cargando partidas disponibles...</p>
+            </div>
+            <div class="dialog-buttons">
+                <button class="btn-secondary" id="cancel-join-game-btn">Cancelar</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Comprar Monedas -->
+    <div class="modal" id="buy-coins-modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 class="modal-title">COMPRAR DMCT</h2>
+            <div class="form-group">
+                <label>Selecciona un paquete de DMCT:</label>
+                <div class="coins-package">
+                    <div class="coin-option" data-amount="100" data-price="10">
+                        <div class="coin-details">
+                            <span class="coin-amount">100 DMCT</span>
+                            <span class="coin-price">10 USDT</span>
+                        </div>
+                    </div>
+                    <div class="coin-option" data-amount="500" data-price="30">
+                        <div class="coin-details">
+                            <span class="coin-amount">500 DMCT</span>
+                            <span class="coin-price">30 USDT</span>
+                        </div>
+                    </div>
+                    <div class="coin-option" data-amount="1000" data-price="50">
+                        <div class="coin-details">
+                            <span class="coin-amount">1000 DMCT</span>
+                            <span class="coin-price">50 USDT</span>
+                        </div>
+                    </div>
+                    <div class="coin-option" data-amount="2000" data-price="90">
+                        <div class="coin-details">
+                            <span class="coin-amount">2000 DMCT</span>
+                            <span class="coin-price">90 USDT</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="dialog-buttons">
+                <button class="btn-secondary" id="cancel-buy-coins-btn">Cancelar</button>
+                <button class="btn-gold" id="confirm-buy-coins-btn">Comprar DMCT</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Resultado -->
+    <div class="modal" id="result-modal">
+        <div class="modal-content">
+            <span class="close-modal">&times;</span>
+            <h2 class="modal-title" id="result-title">RESULTADO</h2>
+            <p id="result-message"></p>
+            <div class="dialog-buttons">
+                <button class="btn-primary" id="close-result-btn">Aceptar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuración de Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPf1geb9QeaqqMWxWE1cHz2JksuHwyHJs",
+            authDomain: "granjatrx.firebaseapp.com",
+            databaseURL: "https://granjatrx-default-rtdb.firebaseio.com",
+            projectId: "granjatrx",
+            storageBucket: "granjatrx.firebasestorage.app",
+            messagingSenderId: "902775659198",
+            appId: "1:902775659198:web:d5c4bb757f8e76c86bdcef",
+            measurementId: "G-EQL3B8E74W"
+        };
+        
+        // Inicializar Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        const storage = firebase.storage();
+        
+        // Variables del juego
+        let currentUser = null;
+        let userData = {
+            username: "Invitado",
+            coins: 100,
+            country: "🇺🇳",
+            wins: 0,
+            losses: 0
+        };
+        let currentGame = null;
+        let playerColor = null;
+        let selectedPiece = null;
+        let possibleMoves = [];
+        let boardState = [];
+        let isMyTurn = false;
+        let mustCapture = false;
+        let currentBet = 10;
+        let boardOrientation = 'white'; // Orientación del tablero (white = blancas abajo)
+        let selectedCoinPackage = null;
+        
+        // Inicializar la aplicación
+        function init() {
+            initializeBoard();
+            setupEventListeners();
+            setupAuth();
+            detectCountry();
+            
+            // Ocultar pantalla de carga después de 3 segundos (simulación)
+            setTimeout(() => {
+                document.getElementById('loading-screen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('loading-screen').style.display = 'none';
+                }, 500);
+            }, 3000);
+        }
+        
+        // Inicializar el tablero
+        function initializeBoard() {
+            const board = document.getElementById('board');
+            board.innerHTML = '';
+            
+            // Determinar la orientación de las filas según el jugador
+            const rows = boardOrientation === 'white' ? 
+                [0, 1, 2, 3, 4, 5, 6, 7] : 
+                [7, 6, 5, 4, 3, 2, 1, 0];
+            
+            // Crear el tablero 8x8
+            for (let rowIndex = 0; rowIndex < 8; rowIndex++) {
+                const row = rows[rowIndex];
+                for (let col = 0; col < 8; col++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.classList.add((row + col) % 2 === 0 ? 'light' : 'dark');
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    
+                    cell.addEventListener('click', () => handleCellClick(row, col));
+                    
+                    board.appendChild(cell);
+                }
+            }
+            
+            // Inicializar estado del tablero
+            resetBoardState();
+        }
+        
+        // Reiniciar el estado del tablero
+        function resetBoardState() {
+            boardState = Array(8).fill().map(() => Array(8).fill(null));
+            
+            // Colocar fichas blancas (jugador 1)
+            for (let row = 0; row < 3; row++) {
+                for (let col = 0; col < 8; col++) {
+                    if ((row + col) % 2 === 1) {
+                        boardState[row][col] = { type: 'normal', player: 'white' };
+                    }
+                }
+            }
+            
+            // Colocar fichas negras (jugador 2)
+            for (let row = 5; row < 8; row++) {
+                for (let col = 0; col < 8; col++) {
+                    if ((row + col) % 2 === 1) {
+                        boardState[row][col] = { type: 'normal', player: 'black' };
+                    }
+                }
+            }
+            
+            // Si el jugador es negro, invertir el tablero
+            if (playerColor === 'black') {
+                boardOrientation = 'black';
+                initializeBoard(); // Recrear el tablero con la orientación correcta
+            } else {
+                renderBoard();
+            }
+        }
+        
+        // Renderizar el tablero
+        function renderBoard() {
+            const cells = document.querySelectorAll('.cell');
+            
+            cells.forEach(cell => {
+                const row = parseInt(cell.dataset.row);
+                const col = parseInt(cell.dataset.col);
+                const piece = boardState[row][col];
+                
+                // Limpiar la celda
+                cell.innerHTML = '';
+                cell.classList.remove('possible-move', 'capture-move');
+                
+                // Si hay una ficha en esta celda
+                if (piece) {
+                    const pieceElement = document.createElement('div');
+                    pieceElement.classList.add('piece', piece.player);
+                    if (piece.type === 'king') {
+                        pieceElement.classList.add('king');
+                    }
+                    cell.appendChild(pieceElement);
+                }
+                
+                // Resaltar celda seleccionada
+                if (selectedPiece && selectedPiece.row === row && selectedPiece.col === col) {
+                    cell.querySelector('.piece')?.classList.add('selected');
+                }
+            });
+            
+            // Mostrar movimientos posibles
+            possibleMoves.forEach(move => {
+                const cell = document.querySelector(`.cell[data-row="${move.row}"][data-col="${move.col}"]`);
+                if (cell) {
+                    if (move.capture) {
+                        cell.classList.add('capture-move');
+                    } else {
+                        cell.classList.add('possible-move');
+                    }
+                }
+            });
+        }
+        
+        // Detectar país por IP
+        function detectCountry() {
+            fetch('https://ipapi.co/json/')
+                .then(response => response.json())
+                .then(data => {
+                    const countryCode = data.country_code;
+                    const countryName = data.country_name;
+                    const flag = getFlagEmoji(countryCode);
+                    
+                    userData.country = flag;
+                    document.getElementById('country-flag').textContent = flag;
+                    document.getElementById('country-name').textContent = countryName;
+                    
+                    if (currentUser) {
+                        db.collection('users').doc(currentUser.uid).update({
+                            country: flag
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error("Error detectando país: ", error);
+                    document.getElementById('country-name').textContent = "No detectado";
+                });
+        }
+        
+        // Obtener emoji de bandera por código de país
+        function getFlagEmoji(countryCode) {
+            if (!countryCode) return "🇺🇳";
+            
+            const codePoints = countryCode
+                .toUpperCase()
+                .split('')
+                .map(char => 127397 + char.charCodeAt());
+            
+            return String.fromCodePoint(...codePoints);
+        }
+        
+        // Configurar autenticación
+        function setupAuth() {
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    currentUser = user;
+                    loadUserData();
+                    document.getElementById('status').textContent = 'Conectado. ¡Elige una opción!';
+                } else {
+                    // Iniciar sesión anónimamente
+                    auth.signInAnonymously()
+                        .catch(error => {
+                            console.error("Error en autenticación: ", error);
+                            document.getElementById('status').textContent = 'Error de conexión. Jugando en modo local.';
+                            simulateAuth();
+                        });
+                }
+            });
+        }
+        
+        // Cargar datos de usuario
+        function loadUserData() {
+            db.collection('users').doc(currentUser.uid).get()
+                .then(doc => {
+                    if (doc.exists) {
+                        userData = doc.data();
+                        updateUserUI();
+                    } else {
+                        // Crear usuario por primera vez
+                        db.collection('users').doc(currentUser.uid).set(userData)
+                            .then(() => {
+                                updateUserUI();
+                            });
+                    }
+                })
+                .catch(error => {
+                    console.error("Error cargando datos: ", error);
+                    document.getElementById('status').textContent = 'Error cargando datos. Jugando en modo local.';
+                    updateUserUI();
+                });
+        }
+        
+        // Guardar datos de usuario en Firebase
+        function saveUserData() {
+            if (currentUser && currentUser.uid !== 'simulated-user') {
+                db.collection('users').doc(currentUser.uid).set(userData)
+                    .catch(error => {
+                        console.error("Error guardando datos: ", error);
+                    });
+            }
+        }
+        
+        // Configurar event listeners
+        function setupEventListeners() {
+            // Botones de modales
+            document.getElementById('profile-btn').addEventListener('click', showProfileModal);
+            document.getElementById('how-to-play-btn').addEventListener('click', showHowToPlayModal);
+            document.getElementById('new-game-btn').addEventListener('click', showNewGameModal);
+            document.getElementById('join-game-btn').addEventListener('click', showJoinGameModal);
+            document.getElementById('buy-coins-btn').addEventListener('click', showBuyCoinsModal);
+            document.getElementById('leave-game-btn').addEventListener('click', leaveGame);
+            
+            // Botones de cierre de modales
+            document.querySelectorAll('.close-modal').forEach(btn => {
+                btn.addEventListener('click', closeAllModals);
+            });
+            
+            document.getElementById('cancel-profile-btn').addEventListener('click', closeAllModals);
+            document.getElementById('close-how-to-play-btn').addEventListener('click', closeAllModals);
+            document.getElementById('cancel-new-game-btn').addEventListener('click', closeAllModals);
+            document.getElementById('cancel-join-game-btn').addEventListener('click', closeAllModals);
+            document.getElementById('cancel-buy-coins-btn').addEventListener('click', closeAllModals);
+            document.getElementById('close-result-btn').addEventListener('click', closeAllModals);
+            
+            // Guardar perfil
+            document.getElementById('save-profile-btn').addEventListener('click', saveProfile);
+            
+            // Control de apuesta
+            document.getElementById('bet-amount').addEventListener('input', function() {
+                document.getElementById('bet-display').textContent = this.value;
+                currentBet = parseInt(this.value);
+            });
+            
+            // Confirmar nueva partida
+            document.getElementById('confirm-new-game-btn').addEventListener('click', createNewGame);
+            
+            // Filtrar partidas por apuesta
+            document.getElementById('filter-bet').addEventListener('input', function() {
+                const minBet = parseInt(this.value) || 0;
+                loadAvailableGames(minBet);
+            });
+            
+            // Selección de paquete de monedas
+            document.querySelectorAll('.coin-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.coin-option').forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    selectedCoinPackage = {
+                        amount: parseInt(this.dataset.amount),
+                        price: parseInt(this.dataset.price)
+                    };
+                });
+            });
+            
+            // Confirmar compra de monedas
+            document.getElementById('confirm-buy-coins-btn').addEventListener('click', buyCoins);
+            
+            // Cerrar modales al hacer clic fuera
+            window.addEventListener('click', (e) => {
+                document.querySelectorAll('.modal').forEach(modal => {
+                    if (e.target === modal) {
+                        closeAllModals();
+                    }
+                });
+            });
+            
+            // Guardar datos antes de cerrar la página
+            window.addEventListener('beforeunload', () => {
+                saveUserData();
+            });
+        }
+        
+        // Cerrar todos los modales
+        function closeAllModals() {
+            document.querySelectorAll('.modal').forEach(modal => {
+                modal.style.display = 'none';
+            });
+            selectedCoinPackage = null;
+        }
+        
+        // Mostrar modal de perfil
+        function showProfileModal() {
+            document.getElementById('profile-username').value = userData.username;
+            document.getElementById('profile-modal').style.display = 'flex';
+        }
+        
+        // Mostrar modal de cómo jugar
+        function showHowToPlayModal() {
+            document.getElementById('how-to-play-modal').style.display = 'flex';
+        }
+        
+        // Mostrar modal de nueva partida
+        function showNewGameModal() {
+            if (userData.coins < 5) {
+                showResultModal('DMCT Insuficientes', 'Necesitas al menos 5 DMCT para crear una partida.');
+                return;
+            }
+            
+            document.getElementById('new-game-modal').style.display = 'flex';
+        }
+        
+        // Mostrar modal de unirse a partida
+        function showJoinGameModal() {
+            document.getElementById('join-game-modal').style.display = 'flex';
+            loadAvailableGames(0);
+        }
+        
+        // Mostrar modal de compra de monedas
+        function showBuyCoinsModal() {
+            document.getElementById('buy-coins-modal').style.display = 'flex';
+        }
+        
+        // Mostrar modal de resultado
+        function showResultModal(title, message) {
+            document.getElementById('result-title').textContent = title;
+            document.getElementById('result-message').textContent = message;
+            document.getElementById('result-modal').style.display = 'flex';
+        }
+        
+        // Cargar partidas disponibles
+        function loadAvailableGames(minBet = 0) {
+            const gamesListContainer = document.getElementById('games-list-container');
+            
+            // En una implementación real, esto vendría de Firebase
+            gamesListContainer.innerHTML = '<p>No hay partidas disponibles en este momento.</p>';
+        }
+        
+        // Guardar perfil
+        function saveProfile() {
+            const username = document.getElementById('profile-username').value;
+            
+            if (!username) {
+                alert('Por favor ingresa un nombre de usuario');
+                return;
+            }
+            
+            userData.username = username;
+            
+            // Guardar en Firebase
+            saveUserData();
+            
+            updateUserUI();
+            closeAllModals();
+            showResultModal('Perfil Actualizado', 'Tu perfil ha sido actualizado correctamente.');
+        }
+        
+        // Comprar monedas
+        function buyCoins() {
+            if (!selectedCoinPackage) {
+                showResultModal('Selecciona un paquete', 'Por favor selecciona un paquete de DMCT para comprar.');
+                return;
+            }
+            
+            // Simular proceso de pago
+            showResultModal('Procesando pago', `Procesando pago de ${selectedCoinPackage.price} USDT por ${selectedCoinPackage.amount} DMCT...`);
+            
+            // En una implementación real, aquí se conectaría con una pasarela de pago
+            setTimeout(() => {
+                userData.coins += selectedCoinPackage.amount;
+                saveUserData();
+                updateUserUI();
+                closeAllModals();
+                showResultModal('Compra Exitosa', `Has comprado ${selectedCoinPackage.amount} DMCT por ${selectedCoinPackage.price} USDT.`);
+            }, 2000);
+        }
+        
+        // Crear nueva partida
+        function createNewGame() {
+            if (userData.coins < currentBet) {
+                showResultModal('DMCT Insuficientes', `No tienes suficientes DMCT para apostar ${currentBet}.`);
+                return;
+            }
+            
+            userData.coins -= currentBet;
+            saveUserData();
+            
+            updateUserUI();
+            
+            currentGame = 'simulated-game';
+            playerColor = 'white';
+            isMyTurn = true;
+            mustCapture = false;
+            boardOrientation = 'white';
+            
+            document.getElementById('white-player').textContent = userData.username;
+            document.getElementById('black-player').textContent = 'Esperando oponente...';
+            document.getElementById('status').textContent = 'Esperando oponente...';
+            
+            // Mostrar botón de abandonar partida
+            document.getElementById('leave-game-btn').style.display = 'block';
+            
+            resetBoardState();
+            checkForCaptures();
+            
+            closeAllModals();
+            
+            // Simular que alguien se une después de un tiempo
+            setTimeout(() => {
+                document.getElementById('black-player').textContent = 'Oponente';
+                document.getElementById('status').textContent = 'Es tu turno';
+            }, 3000);
+        }
+        
+        // Unirse a partida
+        function joinGame(gameId, betAmount) {
+            if (userData.coins < betAmount) {
+                showResultModal('DMCT Insuficientes', `No tienes suficientes DMCT para unirte a esta partida (${betAmount} DMCT).`);
+                return;
+            }
+            
+            userData.coins -= betAmount;
+            saveUserData();
+            
+            updateUserUI();
+            
+            currentGame = 'simulated-game';
+            playerColor = 'black';
+            isMyTurn = false;
+            mustCapture = false;
+            currentBet = betAmount;
+            boardOrientation = 'black';
+            
+            document.getElementById('white-player').textContent = 'Anfitrión';
+            document.getElementById('black-player').textContent = userData.username;
+            document.getElementById('status').textContent = 'Turno del oponente';
+            
+            // Mostrar botón de abandonar partida
+            document.getElementById('leave-game-btn').style.display = 'block';
+            
+            resetBoardState();
+            closeAllModals();
+            
+            // Simular turno después de un tiempo
+            setTimeout(() => {
+                document.getElementById('status').textContent = 'Es tu turno';
+                isMyTurn = true;
+                checkForCaptures();
+            }, 2000);
+        }
+        
+        // Abandonar partida
+        function leaveGame() {
+            if (!currentGame) return;
+            
+            const confirmLeave = confirm("¿Estás seguro de que quieres abandonar la partida? Perderás tu apuesta.");
+            if (!confirmLeave) return;
+            
+            userData.losses += 1;
+            saveUserData();
+            
+            currentGame = null;
+            isMyTurn = false;
+            
+            document.getElementById('white-player').textContent = 'Esperando...';
+            document.getElementById('black-player').textContent = 'Esperando...';
+            document.getElementById('status').textContent = 'Partida abandonada. Has perdido tu apuesta.';
+            
+            // Ocultar botón de abandonar partida
+            document.getElementById('leave-game-btn').style.display = 'none';
+            
+            showResultModal('Partida Abandonada', 'Has abandonado la partida y perdido tu apuesta.');
+        }
+        
+        // Actualizar UI de usuario
+        function updateUserUI() {
+            document.getElementById('username').textContent = userData.username;
+            document.getElementById('user-coins').textContent = `${userData.coins} DMCT`;
+            
+            // Actualizar avatar con bandera
+            const avatarElement = document.getElementById('user-avatar');
+            avatarElement.innerHTML = userData.country;
+            avatarElement.style.fontSize = '30px';
+        }
+        
+        // Simular autenticación (solo para fallback)
+        function simulateAuth() {
+            currentUser = { uid: 'simulated-user' };
+            updateUserUI();
+            document.getElementById('status').textContent = 'Conectado. ¡Elige una opción!';
+        }
+        
+        // Verificar si hay capturas disponibles
+        function checkForCaptures() {
+            mustCapture = false;
+            
+            for (let row = 0; row < 8; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const piece = boardState[row][col];
+                    if (piece && piece.player === playerColor) {
+                        const captures = findCaptureMoves(row, col);
+                        if (captures.length > 0) {
+                            mustCapture = true;
+                            // Si solo hay una ficha que puede capturar, seleccionarla automáticamente
+                            if (!selectedPiece) {
+                                selectedPiece = { row, col };
+                                possibleMoves = captures;
+                                renderBoard();
+                                document.getElementById('status').textContent = 'Debes capturar una ficha';
+                            }
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Encontrar movimientos de captura para una ficha
+        function findCaptureMoves(row, col) {
+            const moves = [];
+            const piece = boardState[row][col];
+            if (!piece) return moves;
+            
+            const directions = [];
+            
+            // Direcciones según el tipo de ficha y jugador
+            if (piece.player === 'white' || piece.type === 'king') {
+                directions.push({ dr: 1, dc: -1 }, { dr: 1, dc: 1 });
+            }
+            
+            if (piece.player === 'black' || piece.type === 'king') {
+                directions.push({ dr: -1, dc: -1 }, { dr: -1, dc: 1 });
+            }
+            
+            // Verificar capturas en cada dirección
+            for (const dir of directions) {
+                const jumpRow = row + dir.dr;
+                const jumpCol = col + dir.dc;
+                const landRow = row + 2 * dir.dr;
+                const landCol = col + 2 * dir.dc;
+                
+                if (jumpRow >= 0 && jumpRow < 8 && jumpCol >= 0 && jumpCol < 8 &&
+                    landRow >= 0 && landRow < 8 && landCol >= 0 && landCol < 8) {
+                    
+                    const jumpPiece = boardState[jumpRow][jumpCol];
+                    const landPiece = boardState[landRow][landCol];
+                    
+                    if (jumpPiece && jumpPiece.player !== piece.player && !landPiece) {
+                        moves.push({ 
+                            row: landRow, 
+                            col: landCol, 
+                            capture: { row: jumpRow, col: jumpCol } 
+                        });
+                    }
+                }
+            }
+            
+            return moves;
+        }
+        
+        // Calcular movimientos posibles
+        function calculatePossibleMoves(row, col) {
+            const piece = boardState[row][col];
+            if (!piece) return [];
+            
+            // Primero verificar si hay capturas obligatorias
+            const captureMoves = findCaptureMoves(row, col);
+            if (captureMoves.length > 0) {
+                return captureMoves;
+            }
+            
+            // Si no hay capturas, calcular movimientos normales
+            const moves = [];
+            const directions = [];
+            
+            // Direcciones según el tipo de ficha y jugador
+            if (piece.player === 'white' || piece.type === 'king') {
+                directions.push({ dr: 1, dc: -1 }, { dr: 1, dc: 1 });
+            }
+            
+            if (piece.player === 'black' || piece.type === 'king') {
+                directions.push({ dr: -1, dc: -1 }, { dr: -1, dc: 1 });
+            }
+            
+            // Verificar movimientos simples
+            for (const dir of directions) {
+                const newRow = row + dir.dr;
+                const newCol = col + dir.dc;
+                
+                if (newRow >= 0 && newRow < 8 && newCol >= 0 && newCol < 8) {
+                    if (!boardState[newRow][newCol]) {
+                        moves.push({ row: newRow, col: newCol });
+                    }
+                }
+            }
+            
+            return moves;
+        }
+        
+        // Manejar clic en celda
+        function handleCellClick(row, col) {
+            if (!currentGame || !isMyTurn) {
+                showResultModal('Espera tu turno', 'Ahora mismo no es tu turno. Espera a que el oponente realice su movimiento.');
+                return;
+            }
+            
+            const piece = boardState[row][col];
+            
+            // Si hay capturas obligatorias y el usuario hace clic en una ficha que no puede capturar
+            if (mustCapture && selectedPiece && 
+                (!piece || piece.player !== playerColor) && 
+                !possibleMoves.some(move => move.row === row && move.col === col)) {
+                showResultModal('Captura Obligatoria', 'Debes capturar una ficha si es posible.');
+                return;
+            }
+            
+            if (selectedPiece) {
+                // Verificar si el movimiento es válido
+                const moveIndex = possibleMoves.findIndex(move => move.row === row && move.col === col);
+                
+                if (moveIndex !== -1) {
+                    const move = possibleMoves[moveIndex];
+                    
+                    // Mover la ficha
+                    movePiece(selectedPiece.row, selectedPiece.col, row, col);
+                    
+                    // Si es una captura, eliminar la ficha capturada
+                    if (move.capture) {
+                        boardState[move.capture.row][move.capture.col] = null;
+                        
+                        // Verificar si puede seguir capturando
+                        const furtherCaptures = findCaptureMoves(row, col);
+                        if (furtherCaptures.length > 0) {
+                            selectedPiece = { row, col };
+                            possibleMoves = furtherCaptures;
+                            renderBoard();
+                            document.getElementById('status').textContent = 'Puedes seguir capturando';
+                            return;
+                        }
+                    }
+                    
+                    selectedPiece = null;
+                    possibleMoves = [];
+                    isMyTurn = false;
+                    
+                    // Verificar si el juego ha terminado
+                    if (checkGameOver()) {
+                        const winnings = currentBet * 2;
+                        showResultModal('¡Felicidades!', `Has ganado la partida y ${winnings} DMCT.`);
+                        userData.coins += winnings;
+                        userData.wins += 1;
+                        saveUserData();
+                        
+                        updateUserUI();
+                        currentGame = null;
+                        
+                        // Ocultar botón de abandonar partida
+                        document.getElementById('leave-game-btn').style.display = 'none';
+                    } else {
+                        document.getElementById('status').textContent = 'Turno del oponente';
+                        
+                        // Simular turno del oponente después de un tiempo
+                        setTimeout(simulateOpponentMove, 1500);
+                    }
+                } else if (piece && piece.player === playerColor) {
+                    // Seleccionar otra ficha del mismo jugador
+                    selectedPiece = { row, col };
+                    possibleMoves = calculatePossibleMoves(row, col);
+                } else {
+                    // Deseleccionar
+                    selectedPiece = null;
+                    possibleMoves = [];
+                }
+            } else if (piece && piece.player === playerColor) {
+                // Seleccionar una ficha
+                selectedPiece = { row, col };
+                possibleMoves = calculatePossibleMoves(row, col);
+            }
+            
+            renderBoard();
+        }
+        
+        // Mover una ficha
+        function movePiece(fromRow, fromCol, toRow, toCol) {
+            // Mover la ficha en el estado del tablero
+            boardState[toRow][toCol] = boardState[fromRow][fromCol];
+            boardState[fromRow][fromCol] = null;
+            
+            // Verificar si la ficha se convierte en reina
+            if ((boardState[toRow][toCol].player === 'white' && toRow === 7) ||
+                (boardState[toRow][toCol].player === 'black' && toRow === 0)) {
+                boardState[toRow][toCol].type = 'king';
+            }
+            
+            renderBoard();
+        }
+        
+        // Simular movimiento del oponente
+        function simulateOpponentMove() {
+            // Simular movimiento del oponente
+            const opponentColor = playerColor === 'white' ? 'black' : 'white';
+            let moved = false;
+            
+            // Primero verificar si hay capturas disponibles
+            for (let row = 0; row < 8 && !moved; row++) {
+                for (let col = 0; col < 8 && !moved; col++) {
+                    if (boardState[row][col] && boardState[row][col].player === opponentColor) {
+                        const captureMoves = findCaptureMoves(row, col);
+                        if (captureMoves.length > 0) {
+                            // Realizar una captura aleatoria
+                            const randomMove = captureMoves[Math.floor(Math.random() * captureMoves.length)];
+                            movePiece(row, col, randomMove.row, randomMove.col);
+                            boardState[randomMove.capture.row][randomMove.capture.col] = null;
+                            moved = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            // Si no hay capturas, hacer un movimiento normal
+            if (!moved) {
+                for (let row = 0; row < 8 && !moved; row++) {
+                    for (let col = 0; col < 8 && !moved; col++) {
+                        if (boardState[row][col] && boardState[row][col].player === opponentColor) {
+                            const directions = opponentColor === 'white' ? 
+                                [{dr:1,dc:-1},{dr:1,dc:1}] : 
+                                [{dr:-1,dc:-1},{dr:-1,dc:1}];
+                            
+                            for (const dir of directions) {
+                                const newRow = row + dir.dr;
+                                const newCol = col + dir.dc;
+                                
+                                if (newRow >= 0 && newRow < 8 && newCol >= 0 && newCol < 8) {
+                                    if (!boardState[newRow][newCol]) {
+                                        movePiece(row, col, newRow, newCol);
+                                        moved = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (moved) break;
+                        }
+                    }
+                }
+            }
+            
+            // Verificar si el juego ha terminado
+            if (checkGameOver()) {
+                showResultModal('Game Over', 'Has perdido la partida. Mejor suerte la próxima vez.');
+                userData.losses += 1;
+                saveUserData();
+                
+                currentGame = null;
+                
+                // Ocultar botón de abandonar partida
+                document.getElementById('leave-game-btn').style.display = 'none';
+            } else {
+                document.getElementById('status').textContent = 'Es tu turno';
+                isMyTurn = true;
+                checkForCaptures();
+            }
+        }
+        
+        // Verificar si el juego ha terminado
+        function checkGameOver() {
+            // Contar fichas de cada jugador
+            let whiteCount = 0;
+            let blackCount = 0;
+            
+            for (let row = 0; row < 8; row++) {
+                for (let col = 0; col < 8; col++) {
+                    if (boardState[row][col]) {
+                        if (boardState[row][col].player === 'white') {
+                            whiteCount++;
+                        } else {
+                            blackCount++;
+                        }
+                    }
+                }
+            }
+            
+            // El juego termina si un jugador no tiene fichas
+            return whiteCount === 0 || blackCount === 0;
+        }
+        
+        // Inicializar la aplicación cuando se carga la página
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
